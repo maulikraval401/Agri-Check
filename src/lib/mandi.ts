@@ -1,4 +1,3 @@
-// API key ab Vercel ke environment variable se aayegi (VITE_DATA_GOV_KEY)
 const API_KEY = (import.meta as any).env?.VITE_DATA_GOV_KEY || '';
 const RESOURCE_ID = '9ef84268-d588-465a-a308-a864a43d0070';
 
@@ -41,6 +40,7 @@ export const MANDI_STATES: { value: string; label: string }[] = [
 export const DEFAULT_MANDI_STATE = 'Gujarat';
 const STATE_KEY = 'agri_mandi_state';
 
+// 👇 Yahan EXPORT keyword zaroori hai
 export function getMandiState(): string {
   try {
     const s = localStorage.getItem(STATE_KEY);
@@ -49,6 +49,7 @@ export function getMandiState(): string {
   return DEFAULT_MANDI_STATE;
 }
 
+// 👇 Yahan bhi EXPORT keyword zaroori hai
 export function setMandiState(state: string) {
   try {
     localStorage.setItem(STATE_KEY, state);
@@ -65,7 +66,7 @@ function getCategory(commodity: string): 'crop' | 'vegetable' | 'other' {
   return 'other';
 }
 
-const CACHE_TIME = 30 * 60 * 1000; // 30 minutes
+const CACHE_TIME = 30 * 60 * 1000;
 const cacheKey = (state: string) => `agri_mandi_cache_${state}`;
 
 function readCache(state: string): { timestamp: number; data: MandiPrice[] } | null {
@@ -124,4 +125,4 @@ export async function fetchMandiPrices(state: string = getMandiState()): Promise
     console.error('Mandi fetch error:', err);
     return cached?.data ?? [];
   }
-  }
+}
