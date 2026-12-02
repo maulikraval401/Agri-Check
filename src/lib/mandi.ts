@@ -1,4 +1,5 @@
-const API_KEY = '579b464db66ec23bdd00000176c8de903be943337f6eb5348d3d92c4';
+// API key ab Vercel ke environment variable se aayegi (VITE_DATA_GOV_KEY)
+const API_KEY = (import.meta as any).env?.VITE_DATA_GOV_KEY || '';
 const RESOURCE_ID = '9ef84268-d588-465a-a308-a864a43d0070';
 
 export type MandiPrice = {
@@ -11,8 +12,51 @@ export type MandiPrice = {
   category: 'crop' | 'vegetable' | 'other';
 };
 
-const CROPS = ['Cotton', 'Groundnut', 'Wheat', 'Bajra', 'Cumin', 'Castor', 'Sesamum', 'Mustard', 'Bengal Gram', 'Soyabean', 'Paddy', 'Maize', 'Jowar', 'Tur', 'Moong', 'Urad', 'Gram', 'Rapeseed'];
-const VEGETABLES = ['Tomato', 'Potato', 'Onion', 'Cabbage', 'Cauliflower', 'Brinjal', 'Bhindi', 'Ladies Finger', 'Cucumber', 'Kheera', 'Green Chilli', 'Capsicum', 'Carrot', 'Radish', 'Spinach', 'Palak', 'Bottle Gourd', 'Bitter Gourd', 'Ridge Gourd', 'Snake Gourd', 'Pumpkin', 'Drumstick', 'Beans', 'Peas', 'Methi', 'Coriander', 'Garlic', 'Ginger', 'Lemon'];
+export const MANDI_STATES: { value: string; label: string }[] = [
+  { value: 'Andhra Pradesh', label: 'Andhra Pradesh' },
+  { value: 'Assam', label: 'Assam' },
+  { value: 'Bihar', label: 'Bihar' },
+  { value: 'Chattisgarh', label: 'Chhattisgarh' },
+  { value: 'NCT of Delhi', label: 'Delhi' },
+  { value: 'Goa', label: 'Goa' },
+  { value: 'Gujarat', label: 'Gujarat' },
+  { value: 'Haryana', label: 'Haryana' },
+  { value: 'Himachal Pradesh', label: 'Himachal Pradesh' },
+  { value: 'Jammu and Kashmir', label: 'Jammu & Kashmir' },
+  { value: 'Jharkhand', label: 'Jharkhand' },
+  { value: 'Karnataka', label: 'Karnataka' },
+  { value: 'Kerala', label: 'Kerala' },
+  { value: 'Madhya Pradesh', label: 'Madhya Pradesh' },
+  { value: 'Maharashtra', label: 'Maharashtra' },
+  { value: 'Odisha', label: 'Odisha' },
+  { value: 'Punjab', label: 'Punjab' },
+  { value: 'Rajasthan', label: 'Rajasthan' },
+  { value: 'Tamil Nadu', label: 'Tamil Nadu' },
+  { value: 'Telangana', label: 'Telangana' },
+  { value: 'Uttar Pradesh', label: 'Uttar Pradesh' },
+  { value: 'Uttrakhand', label: 'Uttarakhand' },
+  { value: 'West Bengal', label: 'West Bengal' },
+];
+
+export const DEFAULT_MANDI_STATE = 'Gujarat';
+const STATE_KEY = 'agri_mandi_state';
+
+export function getMandiState(): string {
+  try {
+    const s = localStorage.getItem(STATE_KEY);
+    if (s && MANDI_STATES.some((x) => x.value === s)) return s;
+  } catch {}
+  return DEFAULT_MANDI_STATE;
+}
+
+export function setMandiState(state: string) {
+  try {
+    localStorage.setItem(STATE_KEY, state);
+  } catch {}
+}
+
+const CROPS = ['Cotton', 'Groundnut', 'Wheat', 'Bajra', 'Cumin', 'Castor', 'Sesamum', 'Mustard', 'Bengal Gram', 'Soyabean', 'Paddy', 'Rice', 'Maize', 'Jowar', 'Tur', 'Arhar', 'Moong', 'Green Gram', 'Black Gram', 'Urad', 'Gram', 'Rapeseed', 'Sunflower', 'Barley', 'Masoor', 'Lentil', 'Ragi', 'Sugarcane', 'Jute', 'Coconut', 'Arecanut', 'Turmeric', 'Dry Chillies', 'Coriander Seed', 'Fenugreek'];
+const VEGETABLES = ['Tomato', 'Potato', 'Onion', 'Cabbage', 'Cauliflower', 'Brinjal', 'Bhindi', 'Ladies Finger', 'Cucumber', 'Kheera', 'Green Chilli', 'Capsicum', 'Carrot', 'Radish', 'Spinach', 'Palak', 'Bottle Gourd', 'Bitter Gourd', 'Ridge Gourd', 'Snake Gourd', 'Pumpkin', 'Drumstick', 'Beans', 'Peas', 'Methi', 'Coriander', 'Garlic', 'Ginger', 'Lemon', 'Banana', 'Mango'];
 
 function getCategory(commodity: string): 'crop' | 'vegetable' | 'other' {
   const c = commodity.toLowerCase();
@@ -21,83 +65,63 @@ function getCategory(commodity: string): 'crop' | 'vegetable' | 'other' {
   return 'other';
 }
 
-// Cache variables
-const CACHE_KEY = 'agri_mandi_cache';
 const CACHE_TIME = 30 * 60 * 1000; // 30 minutes
+const cacheKey = (state: string) => `agri_mandi_cache_${state}`;
 
-// Fallback Data (Agar API fail ho jaye toh ye data dikhega taaki app khali na lage)
-const FALLBACK_DATA: MandiPrice[] = [
-  { market: 'Rajkot', commodity: 'Cotton', minPrice: 6800, maxPrice: 7500, modalPrice: 7100, date: 'Today', category: 'crop' },
-  { market: 'Gondal', commodity: 'Groundnut', minPrice: 5500, maxPrice: 6200, modalPrice: 5800, date: 'Today', category: 'crop' },
-  { market: 'Junagadh', commodity: 'Cumin', minPrice: 18000, maxPrice: 22000, modalPrice: 20000, date: 'Today', category: 'crop' },
-  { market: 'Patan', commodity: 'Wheat', minPrice: 2400, maxPrice: 2600, modalPrice: 2500, date: 'Today', category: 'crop' },
-  { market: 'Ahmedabad', commodity: 'Onion', minPrice: 1800, maxPrice: 2500, modalPrice: 2100, date: 'Today', category: 'vegetable' },
-  { market: 'Surat', commodity: 'Tomato', minPrice: 1500, maxPrice: 2000, modalPrice: 1800, date: 'Today', category: 'vegetable' },
-];
-
-export async function fetchMandiPrices(): Promise<MandiPrice[]> {
+function readCache(state: string): { timestamp: number; data: MandiPrice[] } | null {
   try {
-    // 1. Check Cache
-    const cached = localStorage.getItem(CACHE_KEY);
-    if (cached) {
-      const { timestamp, data } = JSON.parse(cached);
-      if (Date.now() - timestamp < CACHE_TIME) {
-        return data;
-      }
+    const raw = localStorage.getItem(cacheKey(state));
+    if (!raw) return null;
+    const c = JSON.parse(raw);
+    return Array.isArray(c?.data) ? c : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchMandiPrices(state: string = getMandiState()): Promise<MandiPrice[]> {
+  const cached = readCache(state);
+  if (cached && Date.now() - cached.timestamp < CACHE_TIME) return cached.data;
+
+  try {
+    if (!API_KEY) {
+      console.warn("Mandi API key missing. Please add VITE_DATA_GOV_KEY to Vercel.");
+      return cached?.data ?? [];
     }
 
-    // 2. Fetch from API
-    const url = `https://api.data.gov.in/resource/${RESOURCE_ID}?api-key=${API_KEY}&format=json&limit=2000&filters[state.keyword]=Gujarat`;
+    const url = `https://api.data.gov.in/resource/${RESOURCE_ID}?api-key=${API_KEY}&format=json&limit=2000&filters[state.keyword]=${encodeURIComponent(state)}`;
     const res = await fetch(url);
+    if (!res.ok) throw new Error(`API ${res.status}`);
 
-    if (!res.ok) {
-      console.error(`API Error: ${res.status} - ${res.statusText}`);
-      throw new Error('API failed');
+    const json = await res.json();
+    const records: any[] = json.records || [];
+
+    const mapped: MandiPrice[] = records
+      .map((r) => {
+        let name: string = r.commodity || 'Unknown';
+        if (name === 'Paddy' || name.startsWith('Paddy(')) name = 'Rice';
+        if (name === 'Soyabean') name = 'Soybean';
+        return {
+          market: r.market || r.district || 'Unknown',
+          commodity: name,
+          minPrice: parseInt(r.min_price) || 0,
+          maxPrice: parseInt(r.max_price) || 0,
+          modalPrice: parseInt(r.modal_price) || 0,
+          date: r.arrival_date || '',
+          category: getCategory(name),
+        };
+      })
+      .filter((r) => r.modalPrice > 0);
+
+    if (mapped.length > 0) {
+      try {
+        localStorage.setItem(cacheKey(state), JSON.stringify({ timestamp: Date.now(), data: mapped }));
+      } catch {}
+      return mapped;
     }
-
-    const data = await res.json();
-    const records = data.records || [];
-
-    // Agar API success hui par data khali aaya (jaise Sunday ko hota hai)
-    if (records.length === 0) {
-      console.warn('API returned 0 records. Using fallback.');
-      return FALLBACK_DATA;
-    }
-
-    // 3. Process records
-    const mappedData: MandiPrice[] = records.map((r: any) => {
-      let name = r.commodity || 'Unknown';
-      if (name === 'Paddy') name = 'Rice';
-      if (name === 'Soyabean') name = 'Soybean';
-
-      return {
-        market: r.market || r.district || 'Unknown',
-        commodity: name,
-        minPrice: parseInt(r.min_price) || 0,
-        maxPrice: parseInt(r.max_price) || 0,
-        modalPrice: parseInt(r.modal_price) || 0,
-        date: r.arrival_date || 'Today',
-        category: getCategory(name),
-      };
-    }).filter((r) => r.category !== 'other' && r.modalPrice > 0);
-
-    if (mappedData.length === 0) {
-       return FALLBACK_DATA;
-    }
-
-    // 4. Save to Cache
-    try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify({
-        timestamp: Date.now(),
-        data: mappedData
-      }));
-    } catch {}
-
-    return mappedData;
-
+    return cached?.data ?? [];
   } catch (err) {
     console.error('Mandi fetch error:', err);
-    // API fail hone par fallback data return karo
-    return FALLBACK_DATA;
+    return cached?.data ?? [];
   }
-        }
+  }
